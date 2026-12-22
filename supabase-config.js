@@ -13,7 +13,7 @@
 
 export const SUPABASE_CONFIG = {
   // Example: "https://abcdefghijklmnop.supabase.co"
-  url: 'https://qjpbdxkfenywyvdwkyjy.supabase.co/rest/v1/',
+  url: 'https://qjpbdxkfenywyvdwkyjy.supabase.co',
 
   // Example: "sb_publishable_..." (or the older "eyJ..." anon public key)
   publishableKey: 'sb_publishable_TjMMH4pFvrrxF31Dt1J0HQ_HVqm0GTS',
