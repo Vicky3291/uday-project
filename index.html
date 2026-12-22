@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Uday Project - A simple, modern space to organize and write your study notes.">
+  <title>Uday Project | Study Notes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Mobile sidebar overlay -->
+  <div class="sidebar-overlay" id="sidebarOverlay" aria-hidden="true"></div>
+
+  <div class="app" id="app">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Subjects sidebar">
+      <div class="sidebar-top">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+              <path d="M8 7h6"/><path d="M8 11h4"/>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">Uday Project</span>
+            <span class="brand-tag">Study Space</span>
+          </div>
+        </div>
+        <button class="icon-btn sidebar-close" id="sidebarClose" aria-label="Close menu">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="section-head">
+          <h2 class="section-title">Subjects</h2>
+          <button class="icon-btn add-subject-btn" id="addSubjectBtn" aria-label="Add subject" title="Add subject">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+        </div>
+
+        <button class="subject-item active" data-subject-id="all" id="allNotesBtn">
+          <span class="subject-icon all-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          </span>
+          <span class="subject-name">All Notes</span>
+          <span class="subject-count" id="allNotesCount">0</span>
+        </button>
+
+        <ul class="subject-list" id="subjectList" aria-label="Subject folders">
+          <!-- Subjects rendered by JS -->
+        </ul>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="storage-note">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+          <span>Notes are saved locally in your browser.</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main content -->
+    <div class="main-wrap">
+      <!-- Top bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn menu-btn" id="menuBtn" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div class="topbar-breadcrumb">
+            <span class="breadcrumb-root">Workspace</span>
+            <span class="breadcrumb-sep" aria-hidden="true">/</span>
+            <span class="breadcrumb-current" id="breadcrumbCurrent">All Notes</span>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="search-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="search" id="searchInput" class="search-input" placeholder="Search notes..." aria-label="Search notes">
+          </div>
+          <button class="btn-primary" id="newNoteBtn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>New Note</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="main" id="mainContent">
+        <!-- Hero / opening section -->
+        <section class="hero" id="heroSection">
+          <div class="hero-copy">
+            <p class="hero-eyebrow">Your personal study hub</p>
+            <h1 class="hero-title">Welcome to <span class="accent">Uday Project</span></h1>
+            <p class="hero-subtitle">Organize your subjects, capture ideas, and keep your study notes in one clean, focused place. Simple to use, built for everyday learning.</p>
+            <div class="hero-actions">
+              <button class="btn-primary" id="heroNewNoteBtn">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+                <span>Write a note</span>
+              </button>
+              <button class="btn-secondary" id="heroAddSubjectBtn">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
+                <span>Create subject</span>
+              </button>
+            </div>
+          </div>
+          <div class="hero-stats" aria-label="Study stats">
+            <div class="stat-card">
+              <div class="stat-icon stat-icon-blue" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              </div>
+              <div>
+                <p class="stat-value" id="statNotes">0</p>
+                <p class="stat-label">Total notes</p>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon stat-icon-green" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              </div>
+              <div>
+                <p class="stat-value" id="statSubjects">0</p>
+                <p class="stat-label">Subjects</p>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon stat-icon-amber" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              </div>
+              <div>
+                <p class="stat-value" id="statRecent">—</p>
+                <p class="stat-label">Last updated</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Notes area -->
+        <section class="notes-section" aria-labelledby="notesHeading">
+          <div class="notes-section-head">
+            <div>
+              <p class="section-kicker">Your notes</p>
+              <h2 class="notes-heading" id="notesHeading">All Notes</h2>
+              <p class="notes-subheading" id="notesSubheading">All your study notes in one place.</p>
+            </div>
+            <div class="notes-meta">
+              <span class="notes-count-pill" id="notesCountPill">0 notes</span>
+            </div>
+          </div>
+
+          <div class="notes-grid" id="notesGrid">
+            <!-- Notes rendered by JS -->
+          </div>
+
+          <div class="empty-state" id="emptyState">
+            <div class="empty-illustration" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="12" y1="18" x2="12" y2="12"/>
+                <line x1="9" y1="15" x2="15" y2="15"/>
+              </svg>
+            </div>
+            <h3 class="empty-title">No notes yet</h3>
+            <p class="empty-text">Create your first note to start building your study collection.</p>
+            <button class="btn-primary" id="emptyNewNoteBtn">Create a note</button>
+          </div>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <p><span class="footer-brand">Uday Project</span> &mdash; Built for focused learning.</p>
+        <p class="footer-muted">Your notes stay on this device.</p>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Note Editor Modal -->
+  <div class="modal" id="noteModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="noteModalTitle">
+    <div class="modal-backdrop" id="noteModalBackdrop"></div>
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <p class="modal-eyebrow" id="noteModalEyebrow">New note</p>
+          <h2 class="modal-title" id="noteModalTitle">Write your note</h2>
+        </div>
+        <button class="icon-btn" id="closeNoteModalBtn" aria-label="Close editor">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row form-row-2">
+          <div class="field">
+            <label class="field-label" for="noteTitleInput">Note title</label>
+            <input type="text" id="noteTitleInput" class="field-input" placeholder="e.g. Chapter 1 summary" maxlength="100" autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="field-label" for="noteSubjectSelect">Subject</label>
+            <select id="noteSubjectSelect" class="field-input field-select">
+              <!-- Options rendered by JS -->
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <div class="field-label-row">
+            <label class="field-label" for="noteContentInput">Notes</label>
+            <span class="char-count" id="charCount">0 characters</span>
+          </div>
+          <textarea id="noteContentInput" class="field-input field-textarea" placeholder="Start writing your study notes here..." rows="12"></textarea>
+        </div>
+        <p class="form-error" id="noteFormError" role="alert" aria-live="polite"></p>
+      </div>
+      <div class="modal-footer">
+        <p class="modal-meta" id="noteModalMeta">Tip: Use a clear title so you can find this note later.</p>
+        <div class="modal-actions">
+          <button class="btn-secondary" id="cancelNoteBtn">Cancel</button>
+          <button class="btn-primary" id="saveNoteBtn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            <span>Save note</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Subject Modal -->
+  <div class="modal" id="subjectModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="subjectModalTitle">
+    <div class="modal-backdrop" id="subjectModalBackdrop"></div>
+    <div class="modal-panel modal-panel-sm">
+      <div class="modal-header">
+        <div>
+          <p class="modal-eyebrow" id="subjectModalEyebrow">Subject folder</p>
+          <h2 class="modal-title" id="subjectModalTitle">Create a subject</h2>
+        </div>
+        <button class="icon-btn" id="closeSubjectModalBtn" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label class="field-label" for="subjectNameInput">Subject name</label>
+          <input type="text" id="subjectNameInput" class="field-input" placeholder="e.g. Mathematics" maxlength="40" autocomplete="off">
+          <p class="field-hint">Use subjects to group related notes together.</p>
+        </div>
+        <p class="form-error" id="subjectFormError" role="alert" aria-live="polite"></p>
+      </div>
+      <div class="modal-footer">
+        <div></div>
+        <div class="modal-actions">
+          <button class="btn-secondary" id="cancelSubjectBtn">Cancel</button>
+          <button class="btn-primary" id="saveSubjectBtn">Save subject</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Modal -->
+  <div class="modal" id="confirmModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="confirmModalTitle">
+    <div class="modal-backdrop" id="confirmModalBackdrop"></div>
+    <div class="modal-panel modal-panel-sm">
+      <div class="modal-header">
+        <div>
+          <p class="modal-eyebrow modal-eyebrow-danger">Please confirm</p>
+          <h2 class="modal-title" id="confirmModalTitle">Are you sure?</h2>
+        </div>
+        <button class="icon-btn" id="closeConfirmModalBtn" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-message" id="confirmModalMessage">This action cannot be undone.</p>
+      </div>
+      <div class="modal-footer">
+        <div></div>
+        <div class="modal-actions">
+          <button class="btn-secondary" id="cancelConfirmBtn">Cancel</button>
+          <button class="btn-danger" id="confirmActionBtn">Delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast container -->
+  <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
