@@ -194,11 +194,81 @@
             <button class="btn-primary" id="emptyNewNoteBtn">Create a note</button>
           </div>
         </section>
+
+        <!-- Today's News -->
+        <section class="content-section" id="newsSection" aria-labelledby="newsHeading">
+          <div class="notes-section-head">
+            <div>
+              <p class="section-kicker">Today's News</p>
+              <h2 class="notes-heading" id="newsHeading">Latest updates</h2>
+              <p class="notes-subheading" id="newsSubheading">Published PDFs for students and visitors.</p>
+            </div>
+            <div class="notes-meta section-actions">
+              <span class="notes-count-pill" id="newsCountPill">0 items</span>
+              <button class="btn-primary" id="addNewsBtn" hidden>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                <span>Add News PDF</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="loading-state loading-state-compact" id="newsLoadingState" hidden>
+            <div class="spinner" aria-hidden="true"></div>
+            <p>Loading news...</p>
+          </div>
+
+          <div class="news-list" id="newsList">
+            <!-- News items rendered by JS -->
+          </div>
+
+          <div class="empty-state" id="newsEmptyState">
+            <div class="empty-illustration" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            </div>
+            <h3 class="empty-title">No news published yet</h3>
+            <p class="empty-text">Published PDF updates will appear here for everyone to read and download.</p>
+          </div>
+        </section>
+
+        <!-- Meet Our Team -->
+        <section class="content-section" id="teamSection" aria-labelledby="teamHeading">
+          <div class="notes-section-head">
+            <div>
+              <p class="section-kicker">Meet Our Team</p>
+              <h2 class="notes-heading" id="teamHeading">The people behind Uday Project</h2>
+              <p class="notes-subheading" id="teamSubheading">Get to know the team supporting your learning.</p>
+            </div>
+            <div class="notes-meta section-actions">
+              <span class="notes-count-pill" id="teamCountPill">0 members</span>
+              <button class="btn-primary" id="addTeamBtn" hidden>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                <span>Add Team Member</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="loading-state loading-state-compact" id="teamLoadingState" hidden>
+            <div class="spinner" aria-hidden="true"></div>
+            <p>Loading team members...</p>
+          </div>
+
+          <div class="team-grid" id="teamGrid">
+            <!-- Team members rendered by JS -->
+          </div>
+
+          <div class="empty-state" id="teamEmptyState">
+            <div class="empty-illustration" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </div>
+            <h3 class="empty-title">No team members yet</h3>
+            <p class="empty-text">Published team profiles will appear here.</p>
+          </div>
+        </section>
       </main>
 
       <footer class="footer">
         <p><span class="footer-brand">Uday Project</span> &mdash; Built for focused learning.</p>
-        <p class="footer-muted">Published notes are shared online with Supabase.</p>
+        <p class="footer-muted">Published notes and updates are shared online with Supabase.</p>
       </footer>
     </div>
   </div>
@@ -287,6 +357,137 @@
         <div class="modal-actions">
           <button class="btn-secondary" id="cancelSubjectBtn">Cancel</button>
           <button class="btn-primary" id="saveSubjectBtn">Save subject</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Team Member Modal -->
+  <div class="modal" id="teamModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="teamModalTitle">
+    <div class="modal-backdrop" id="teamModalBackdrop"></div>
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <p class="modal-eyebrow" id="teamModalEyebrow">Team profile</p>
+          <h2 class="modal-title" id="teamModalTitle">Add team member</h2>
+        </div>
+        <button class="icon-btn" id="closeTeamModalBtn" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row form-row-2">
+          <div class="field">
+            <label class="field-label" for="teamNameInput">Full name</label>
+            <input type="text" id="teamNameInput" class="field-input" placeholder="e.g. Uday Kumar" maxlength="80" autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="field-label" for="teamDesignationInput">Designation</label>
+            <input type="text" id="teamDesignationInput" class="field-input" placeholder="e.g. Founder / Tutor" maxlength="80" autocomplete="off">
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="teamBioInput">Biography</label>
+          <textarea id="teamBioInput" class="field-input field-textarea field-textarea-sm" placeholder="Short biography..." rows="4"></textarea>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="field">
+            <label class="field-label" for="teamQualificationsInput">Qualifications</label>
+            <textarea id="teamQualificationsInput" class="field-input field-textarea field-textarea-sm" placeholder="e.g. B.Sc. Physics" rows="3"></textarea>
+          </div>
+          <div class="field">
+            <label class="field-label" for="teamSkillsInput">Skills</label>
+            <textarea id="teamSkillsInput" class="field-input field-textarea field-textarea-sm" placeholder="e.g. Teaching, Problem solving" rows="3"></textarea>
+          </div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="field">
+            <label class="field-label" for="teamPhotoInput">Profile photo</label>
+            <input type="file" id="teamPhotoInput" class="field-input field-file" accept="image/jpeg,image/png,image/webp,image/gif">
+            <p class="field-hint" id="teamPhotoHint">Optional. JPG, PNG, WEBP or GIF (max 5 MB).</p>
+          </div>
+          <div class="field">
+            <label class="field-label" for="teamOrderInput">Display order</label>
+            <input type="number" id="teamOrderInput" class="field-input" min="0" step="1" value="0">
+            <p class="field-hint">Lower numbers appear first.</p>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label">Social links (optional)</label>
+          <div class="social-links-grid">
+            <input type="url" id="teamWebsiteInput" class="field-input" placeholder="Website URL" autocomplete="off">
+            <input type="url" id="teamLinkedinInput" class="field-input" placeholder="LinkedIn URL" autocomplete="off">
+            <input type="url" id="teamGithubInput" class="field-input" placeholder="GitHub URL" autocomplete="off">
+            <input type="url" id="teamXInput" class="field-input" placeholder="X (Twitter) URL" autocomplete="off">
+          </div>
+        </div>
+        <div class="publish-row">
+          <label class="publish-toggle" for="teamPublishInput">
+            <input type="checkbox" id="teamPublishInput" checked>
+            <span class="publish-switch" aria-hidden="true"></span>
+            <span class="publish-copy">
+              <strong>Publish profile</strong>
+              <small>Published profiles are visible to public visitors.</small>
+            </span>
+          </label>
+        </div>
+        <p class="form-error" id="teamFormError" role="alert" aria-live="polite"></p>
+      </div>
+      <div class="modal-footer">
+        <p class="modal-meta" id="teamModalMeta">Tip: A clear photo and short bio build trust.</p>
+        <div class="modal-actions">
+          <button class="btn-secondary" id="cancelTeamBtn">Cancel</button>
+          <button class="btn-primary" id="saveTeamBtn"><span>Save member</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- News PDF Modal -->
+  <div class="modal" id="newsModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="newsModalTitle">
+    <div class="modal-backdrop" id="newsModalBackdrop"></div>
+    <div class="modal-panel modal-panel-sm">
+      <div class="modal-header">
+        <div>
+          <p class="modal-eyebrow" id="newsModalEyebrow">Today's News</p>
+          <h2 class="modal-title" id="newsModalTitle">Add news PDF</h2>
+        </div>
+        <button class="icon-btn" id="closeNewsModalBtn" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label class="field-label" for="newsTitleInput">Title</label>
+          <input type="text" id="newsTitleInput" class="field-input" placeholder="e.g. Daily study update" maxlength="120" autocomplete="off">
+        </div>
+        <div class="field">
+          <label class="field-label" for="newsDateInput">Date</label>
+          <input type="date" id="newsDateInput" class="field-input">
+          <p class="field-hint">Only one PDF per date. Uploading for the same date will replace it.</p>
+        </div>
+        <div class="field">
+          <label class="field-label" for="newsPdfInput">PDF file</label>
+          <input type="file" id="newsPdfInput" class="field-input field-file" accept="application/pdf,.pdf">
+          <p class="field-hint" id="newsPdfHint">PDF only (max 10 MB). Leave empty when editing to keep the current file.</p>
+        </div>
+        <div class="publish-row">
+          <label class="publish-toggle" for="newsPublishInput">
+            <input type="checkbox" id="newsPublishInput" checked>
+            <span class="publish-switch" aria-hidden="true"></span>
+            <span class="publish-copy">
+              <strong>Publish PDF</strong>
+              <small>Published PDFs can be viewed and downloaded by public visitors.</small>
+            </span>
+          </label>
+        </div>
+        <p class="form-error" id="newsFormError" role="alert" aria-live="polite"></p>
+      </div>
+      <div class="modal-footer">
+        <p class="modal-meta" id="newsModalMeta">Use a clear title and the correct date.</p>
+        <div class="modal-actions">
+          <button class="btn-secondary" id="cancelNewsBtn">Cancel</button>
+          <button class="btn-primary" id="saveNewsBtn"><span>Save news</span></button>
         </div>
       </div>
     </div>

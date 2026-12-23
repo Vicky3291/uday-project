@@ -35,6 +35,37 @@ export const SUPABASE_CONFIG = {
     publish: 'is_published',
     createdAt: 'created_at',
     updatedAt: 'updated_at'
+  },
+
+  // New feature config (tables/buckets created by your approved SQL).
+  team: {
+    table: 'team_members',
+    bucket: 'team-photos',
+    id: 'id',
+    name: 'full_name',
+    designation: 'designation',
+    bio: 'biography',
+    qualifications: 'qualifications',
+    skills: 'skills',
+    photoPath: 'photo_path',
+    socialLinks: 'social_links',
+    publish: 'is_published',
+    order: 'display_order',
+    createdAt: 'created_at',
+    updatedAt: 'updated_at'
+  },
+  news: {
+    table: 'news_pdfs',
+    bucket: 'news-pdfs',
+    id: 'id',
+    title: 'title',
+    date: 'news_date',
+    pdfPath: 'pdf_path',
+    fileName: 'file_name',
+    publish: 'is_published',
+    createdAt: 'created_at',
+    updatedAt: 'updated_at',
+    signedUrlSeconds: 3600
   }
 };
 

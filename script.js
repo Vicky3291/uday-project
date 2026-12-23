@@ -6,22 +6,26 @@
  * Uses your EXISTING Supabase tables (bigint identity IDs) and RLS policies.
  */
 
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_CONFIG, isSupabaseConfigured } from './supabase-config.js';
 
 (() => {
   'use strict';
 
   const C = SUPABASE_CONFIG.columns;
-  const supabase = isSupabaseConfigured()
-    ? createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.publishableKey, {
-        auth: {
-          persistSession: true,
-          autoRefreshToken: true,
-          detectSessionInUrl: true
-        }
-      })
-    : null;
+  const T = SUPABASE_CONFIG.team;
+  const N = SUPABASE_CONFIG.news;
+  let supabase = null;
+
+  async function createSupabaseClient() {
+    const mod = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+    return mod.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.publishableKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true
+      }
+    });
+  }
 
   // ---------- Utilities ----------
   const escapeHTML = (str) => {
@@ -85,6 +89,8 @@ import { SUPABASE_CONFIG, isSupabaseConfigured } from './supabase-config.js';
   const state = {
     subjects: [],
     notes: [],
+    team: [],
+    news: [],
     activeSubjectId: 'all',
     searchQuery: '',
     // Detected from returned rows so optional columns never break your schema.
@@ -99,9 +105,14 @@ import { SUPABASE_CONFIG, isSupabaseConfigured } from './supabase-config.js';
   const ui = {
     editingNoteId: null,
     editingSubjectId: null,
+    editingTeamId: null,
+    editingNewsId: null,
     confirmAction: null,
     loadingData: true,
-    saving: false
+    loadingTeam: true,
+    loadingNews: true,
+    saving: false,
+    newsActionId: null
   };
 
   // ---------- DOM refs ----------
@@ -186,6 +197,56 @@ import { SUPABASE_CONFIG, isSupabaseConfigured } from './supabase-config.js';
     cancelLoginBtn: document.getElementById('cancelLoginBtn'),
     loginSubmitBtn: document.getElementById('loginSubmitBtn'),
 
+    // Team
+    addTeamBtn: document.getElementById('addTeamBtn'),
+    teamCountPill: document.getElementById('teamCountPill'),
+    teamLoadingState: document.getElementById('teamLoadingState'),
+    teamGrid: document.getElementById('teamGrid'),
+    teamEmptyState: document.getElementById('teamEmptyState'),
+    teamModal: document.getElementById('teamModal'),
+    teamModalBackdrop: document.getElementById('teamModalBackdrop'),
+    closeTeamModalBtn: document.getElementById('closeTeamModalBtn'),
+    cancelTeamBtn: document.getElementById('cancelTeamBtn'),
+    saveTeamBtn: document.getElementById('saveTeamBtn'),
+    teamModalEyebrow: document.getElementById('teamModalEyebrow'),
+    teamModalTitle: document.getElementById('teamModalTitle'),
+    teamNameInput: document.getElementById('teamNameInput'),
+    teamDesignationInput: document.getElementById('teamDesignationInput'),
+    teamBioInput: document.getElementById('teamBioInput'),
+    teamQualificationsInput: document.getElementById('teamQualificationsInput'),
+    teamSkillsInput: document.getElementById('teamSkillsInput'),
+    teamPhotoInput: document.getElementById('teamPhotoInput'),
+    teamPhotoHint: document.getElementById('teamPhotoHint'),
+    teamOrderInput: document.getElementById('teamOrderInput'),
+    teamWebsiteInput: document.getElementById('teamWebsiteInput'),
+    teamLinkedinInput: document.getElementById('teamLinkedinInput'),
+    teamGithubInput: document.getElementById('teamGithubInput'),
+    teamXInput: document.getElementById('teamXInput'),
+    teamPublishInput: document.getElementById('teamPublishInput'),
+    teamFormError: document.getElementById('teamFormError'),
+    teamModalMeta: document.getElementById('teamModalMeta'),
+
+    // News
+    addNewsBtn: document.getElementById('addNewsBtn'),
+    newsCountPill: document.getElementById('newsCountPill'),
+    newsLoadingState: document.getElementById('newsLoadingState'),
+    newsList: document.getElementById('newsList'),
+    newsEmptyState: document.getElementById('newsEmptyState'),
+    newsModal: document.getElementById('newsModal'),
+    newsModalBackdrop: document.getElementById('newsModalBackdrop'),
+    closeNewsModalBtn: document.getElementById('closeNewsModalBtn'),
+    cancelNewsBtn: document.getElementById('cancelNewsBtn'),
+    saveNewsBtn: document.getElementById('saveNewsBtn'),
+    newsModalEyebrow: document.getElementById('newsModalEyebrow'),
+    newsModalTitle: document.getElementById('newsModalTitle'),
+    newsTitleInput: document.getElementById('newsTitleInput'),
+    newsDateInput: document.getElementById('newsDateInput'),
+    newsPdfInput: document.getElementById('newsPdfInput'),
+    newsPdfHint: document.getElementById('newsPdfHint'),
+    newsPublishInput: document.getElementById('newsPublishInput'),
+    newsFormError: document.getElementById('newsFormError'),
+    newsModalMeta: document.getElementById('newsModalMeta'),
+
     // Toast
     toastContainer: document.getElementById('toastContainer')
   };
@@ -226,6 +287,87 @@ import { SUPABASE_CONFIG, isSupabaseConfigured } from './supabase-config.js';
     }
 
     showToast(friendly, 'error');
+  }
+
+  // ---------- Feature helpers ----------
+  function getTeamPublish(item) { return item[T.publish] === true; }
+  function getNewsPublish(item) { return item[N.publish] === true; }
+
+  function safeFileExt(name, fallback = 'bin') {
+    const m = String(name || '').toLowerCase().match(/\.([a-z0-9]+)$/);
+    return (m ? m[1] : fallback).replace(/[^a-z0-9]/g, '') || fallback;
+  }
+
+  function makeStoragePath(prefix, originalName, fallbackExt) {
+    const ext = safeFileExt(originalName, fallbackExt);
+    const rand = Math.random().toString(36).slice(2, 10);
+    return `${prefix}/${Date.now()}_${rand}.${ext}`;
+  }
+
+  function normalizeSocialLinks(raw) {
+    if (Array.isArray(raw)) return raw.filter((x) => x && x.url);
+    if (typeof raw === 'string') {
+      try { const p = JSON.parse(raw); return Array.isArray(p) ? p.filter((x) => x && x.url) : []; } catch { return []; }
+    }
+    return [];
+  }
+
+  function teamPhotoUrl(path) {
+    if (!path || !supabase) return '';
+    const { data } = supabase.storage.from(T.bucket).getPublicUrl(path);
+    return data?.publicUrl || '';
+  }
+
+  async function createNewsSignedUrl(path) {
+    if (!path || !supabase) throw new Error('Missing PDF path.');
+    // Required: use createSignedUrl() for private news-pdfs bucket (never getPublicUrl).
+    const { data, error } = await supabase.storage.from(N.bucket).createSignedUrl(path, N.signedUrlSeconds || 3600);
+    if (error) throw error;
+    return data?.signedUrl || '';
+  }
+
+  function formatNewsDate(dateStr) {
+    if (!dateStr) return '—';
+    const d = new Date(`${dateStr}T00:00:00`);
+    if (Number.isNaN(d.getTime())) return String(dateStr);
+    return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  function todayISODate() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function isValidUrl(value) {
+    try {
+      const u = new URL(value);
+      return u.protocol === 'http:' || u.protocol === 'https:';
+    } catch { return false; }
+  }
+
+  function collectSocialLinks() {
+    const entries = [
+      { label: 'Website', url: els.teamWebsiteInput.value.trim() },
+      { label: 'LinkedIn', url: els.teamLinkedinInput.value.trim() },
+      { label: 'GitHub', url: els.teamGithubInput.value.trim() },
+      { label: 'X', url: els.teamXInput.value.trim() }
+    ];
+    const links = [];
+    for (const item of entries) {
+      if (!item.url) continue;
+      if (!isValidUrl(item.url)) return { error: `${item.label} link must be a valid URL (starting with http/https).` };
+      links.push(item);
+    }
+    return { links };
+  }
+
+  function setSocialInputs(links) {
+    const by = (label) => (links.find((l) => (l.label || '').toLowerCase() === label.toLowerCase())?.url) || '';
+    els.teamWebsiteInput.value = by('Website');
+    els.teamLinkedinInput.value = by('LinkedIn');
+    els.teamGithubInput.value = by('GitHub');
+    els.teamXInput.value = by('X');
   }
 
   // ---------- Data loading ----------
@@ -271,6 +413,48 @@ import { SUPABASE_CONFIG, isSupabaseConfigured } from './supabase-config.js';
       ui.loadingData = false;
       render();
     }
+  }
+
+  async function refreshTeam({ showLoading = false } = {}) {
+    if (!supabase) return;
+    ui.loadingTeam = showLoading;
+    renderTeam();
+    try {
+      const { data, error } = await supabase.from(T.table).select('*');
+      if (error) throw error;
+      state.team = data ?? [];
+    } catch (err) {
+      showSupabaseError(err, 'Could not load team members');
+      state.team = [];
+    } finally {
+      ui.loadingTeam = false;
+      renderTeam();
+    }
+  }
+
+  async function refreshNews({ showLoading = false } = {}) {
+    if (!supabase) return;
+    ui.loadingNews = showLoading;
+    renderNews();
+    try {
+      const { data, error } = await supabase.from(N.table).select('*');
+      if (error) throw error;
+      state.news = data ?? [];
+    } catch (err) {
+      showSupabaseError(err, 'Could not load news');
+      state.news = [];
+    } finally {
+      ui.loadingNews = false;
+      renderNews();
+    }
+  }
+
+  async function refreshAllContent({ showLoading = false } = {}) {
+    await Promise.all([
+      refreshAll({ showLoading }),
+      refreshTeam({ showLoading }),
+      refreshNews({ showLoading })
+    ]);
   }
 
   // ---------- Rendering ----------
@@ -520,6 +704,8 @@ import { SUPABASE_CONFIG, isSupabaseConfigured } from './supabase-config.js';
     els.newNoteBtn.hidden = !admin;
     els.addSubjectBtn.hidden = !admin;
     els.heroAddSubjectBtn.hidden = !admin;
+    els.addTeamBtn.hidden = !admin;
+    els.addNewsBtn.hidden = !admin;
 
     const heroLabel = els.heroNewNoteBtn.querySelector('span');
     heroLabel.textContent = admin ? 'Write a note' : 'Admin login';
@@ -531,6 +717,8 @@ import { SUPABASE_CONFIG, isSupabaseConfigured } from './supabase-config.js';
     renderStats();
     renderHeader();
     renderNotes();
+    renderTeam();
+    renderNews();
     if (!els.noteModal.classList.contains('show')) syncSubjectSelect();
     updateAuthUI();
   }
@@ -588,9 +776,11 @@ import { SUPABASE_CONFIG, isSupabaseConfigured } from './supabase-config.js';
   }
 
   function closeAllModals() {
-    [els.noteModal, els.subjectModal, els.confirmModal, els.loginModal].forEach(closeModal);
+    [els.noteModal, els.subjectModal, els.confirmModal, els.loginModal, els.teamModal, els.newsModal].forEach(closeModal);
     ui.editingNoteId = null;
     ui.editingSubjectId = null;
+    ui.editingTeamId = null;
+    ui.editingNewsId = null;
     ui.confirmAction = null;
   }
 
@@ -978,6 +1168,517 @@ import { SUPABASE_CONFIG, isSupabaseConfigured } from './supabase-config.js';
     if (requireAdmin()) openNoteModal();
   }
 
+  // ---------- Team (Meet Our Team) ----------
+  function getVisibleTeam() {
+    const admin = isAdmin();
+    let items = [...state.team];
+    if (!admin) items = items.filter((m) => getTeamPublish(m));
+    items.sort((a, b) => {
+      const ao = Number(a[T.order] ?? 0);
+      const bo = Number(b[T.order] ?? 0);
+      if (ao !== bo) return ao - bo;
+      return String(a[T.name] || '').localeCompare(String(b[T.name] || ''));
+    });
+    return items;
+  }
+
+  function renderTeam() {
+    const admin = isAdmin();
+    els.teamLoadingState.hidden = !supabase || !ui.loadingTeam;
+    els.teamGrid.hidden = !supabase || ui.loadingTeam;
+    if (!supabase || ui.loadingTeam) { els.teamEmptyState.classList.remove('show'); return; }
+
+    const items = getVisibleTeam();
+    els.teamCountPill.textContent = items.length === 1 ? '1 member' : `${items.length} members`;
+
+    if (items.length === 0) {
+      els.teamGrid.innerHTML = '';
+      els.teamEmptyState.classList.add('show');
+      const t = els.teamEmptyState.querySelector('.empty-title');
+      const p = els.teamEmptyState.querySelector('.empty-text');
+      if (admin) { t.textContent = 'No team members yet'; p.textContent = 'Add a team member profile to show it here.'; }
+      else { t.textContent = 'No team members yet'; p.textContent = 'Published team profiles will appear here soon.'; }
+      return;
+    }
+
+    els.teamEmptyState.classList.remove('show');
+    els.teamGrid.innerHTML = items.map((m) => {
+      const id = String(m[T.id]);
+      const name = String(m[T.name] || 'Unnamed member');
+      const role = String(m[T.designation] || '');
+      const bio = String(m[T.bio] || '');
+      const qual = String(m[T.qualifications] || '');
+      const skills = String(m[T.skills] || '');
+      const photo = teamPhotoUrl(m[T.photoPath]);
+      const links = normalizeSocialLinks(m[T.socialLinks]);
+      const isDraft = !getTeamPublish(m);
+      const initial = (name.trim().charAt(0) || 'U').toUpperCase();
+      const avatar = photo
+        ? `<img class="team-photo" src="${escapeHTML(photo)}" alt="${escapeHTML(name)} photo" loading="lazy">`
+        : `<div class="team-avatar" aria-hidden="true">${escapeHTML(initial)}</div>`;
+      const socials = links.length ? `
+        <div class="team-socials">
+          ${links.map((l) => `<a class="social-link" href="${escapeHTML(l.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(l.label || 'Link')}</a>`).join('')}
+        </div>` : '';
+      const adminActions = admin ? `
+        <div class="team-admin-actions">
+          <button class="btn-ghost btn-sm" data-action="edit-team" data-team-id="${escapeHTML(id)}">Edit</button>
+          <button class="btn-ghost btn-sm danger" data-action="delete-team" data-team-id="${escapeHTML(id)}">Delete</button>
+        </div>` : '';
+
+      return `
+        <article class="team-card">
+          <div class="team-photo-wrap">${avatar}</div>
+          <div class="team-card-body">
+            <div class="team-card-top">
+              <div>
+                <h3 class="team-name">${escapeHTML(name)}</h3>
+                ${role ? `<p class="team-role">${escapeHTML(role)}</p>` : ''}
+              </div>
+              ${isDraft && admin ? '<span class="note-badge-draft">Draft</span>' : ''}
+            </div>
+            ${bio ? `<p class="team-bio">${escapeHTML(bio)}</p>` : ''}
+            ${qual ? `<div class="team-meta-block"><span class="team-meta-label">Qualifications</span>${escapeHTML(qual)}</div>` : ''}
+            ${skills ? `<div class="team-meta-block"><span class="team-meta-label">Skills</span>${escapeHTML(skills)}</div>` : ''}
+            ${socials}
+            ${adminActions}
+          </div>
+        </article>`;
+    }).join('');
+  }
+
+  function openTeamModal(memberId = null) {
+    if (!requireAdmin()) return;
+    ui.editingTeamId = memberId;
+    els.teamFormError.textContent = '';
+    els.teamPhotoInput.value = '';
+
+    if (memberId) {
+      const m = state.team.find((x) => sameId(x[T.id], memberId));
+      if (!m) { showToast('Team member not found.', 'error'); return; }
+      els.teamModalEyebrow.textContent = 'Edit profile';
+      els.teamModalTitle.textContent = 'Edit team member';
+      els.teamNameInput.value = String(m[T.name] || '');
+      els.teamDesignationInput.value = String(m[T.designation] || '');
+      els.teamBioInput.value = String(m[T.bio] || '');
+      els.teamQualificationsInput.value = String(m[T.qualifications] || '');
+      els.teamSkillsInput.value = String(m[T.skills] || '');
+      els.teamOrderInput.value = String(m[T.order] ?? 0);
+      els.teamPublishInput.checked = getTeamPublish(m);
+      setSocialInputs(normalizeSocialLinks(m[T.socialLinks]));
+      els.teamPhotoHint.textContent = m[T.photoPath] ? 'Leave empty to keep the current photo. JPG, PNG, WEBP or GIF (max 5 MB).' : 'Optional. JPG, PNG, WEBP or GIF (max 5 MB).';
+      els.teamModalMeta.textContent = `Last updated: ${formatDateLong(m[T.updatedAt] || m[T.createdAt])}`;
+      els.saveTeamBtn.querySelector('span').textContent = 'Update member';
+    } else {
+      els.teamModalEyebrow.textContent = 'Team profile';
+      els.teamModalTitle.textContent = 'Add team member';
+      els.teamNameInput.value = '';
+      els.teamDesignationInput.value = '';
+      els.teamBioInput.value = '';
+      els.teamQualificationsInput.value = '';
+      els.teamSkillsInput.value = '';
+      els.teamOrderInput.value = '0';
+      els.teamPublishInput.checked = true;
+      setSocialInputs([]);
+      els.teamPhotoHint.textContent = 'Optional. JPG, PNG, WEBP or GIF (max 5 MB).';
+      els.teamModalMeta.textContent = 'Tip: A clear photo and short bio build trust.';
+      els.saveTeamBtn.querySelector('span').textContent = 'Save member';
+    }
+
+    openModal(els.teamModal);
+    requestAnimationFrame(() => els.teamNameInput.focus());
+  }
+
+  function closeTeamModal() {
+    closeModal(els.teamModal);
+    ui.editingTeamId = null;
+    els.teamFormError.textContent = '';
+    els.teamPhotoInput.value = '';
+  }
+
+  async function saveTeamMember() {
+    if (!requireAdmin() || ui.saving) return;
+    const name = els.teamNameInput.value.trim();
+    const designation = els.teamDesignationInput.value.trim();
+    const bio = els.teamBioInput.value.trim();
+    const qualifications = els.teamQualificationsInput.value.trim();
+    const skills = els.teamSkillsInput.value.trim();
+    const orderVal = Number(els.teamOrderInput.value || 0);
+    const file = els.teamPhotoInput.files && els.teamPhotoInput.files[0];
+    const socialResult = collectSocialLinks();
+
+    if (!name) { els.teamFormError.textContent = 'Please enter the full name.'; els.teamNameInput.focus(); return; }
+    if (!designation) { els.teamFormError.textContent = 'Please enter a designation.'; els.teamDesignationInput.focus(); return; }
+    if (socialResult.error) { els.teamFormError.textContent = socialResult.error; return; }
+    if (file) {
+      const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+      if (!allowed.includes(file.type)) { els.teamFormError.textContent = 'Photo must be a JPG, PNG, WEBP, or GIF image.'; return; }
+      if (file.size > 5 * 1024 * 1024) { els.teamFormError.textContent = 'Photo is too large (max 5 MB).'; return; }
+    }
+
+    const existing = ui.editingTeamId ? state.team.find((x) => sameId(x[T.id], ui.editingTeamId)) : null;
+    if (ui.editingTeamId && !existing) { showToast('Team member not found.', 'error'); closeTeamModal(); return; }
+
+    ui.saving = true;
+    els.saveTeamBtn.disabled = true;
+    let uploadedPath = null;
+    try {
+      let photoPath = existing ? (existing[T.photoPath] || null) : null;
+      if (file) {
+        uploadedPath = makeStoragePath('profiles', file.name, 'jpg');
+        const { error: upErr } = await supabase.storage.from(T.bucket).upload(uploadedPath, file, {
+          upsert: false, contentType: file.type, cacheControl: '3600'
+        });
+        if (upErr) throw upErr;
+        photoPath = uploadedPath;
+      }
+
+      const payload = {
+        [T.name]: name,
+        [T.designation]: designation,
+        [T.bio]: bio,
+        [T.qualifications]: qualifications,
+        [T.skills]: skills,
+        [T.socialLinks]: socialResult.links,
+        [T.photoPath]: photoPath,
+        [T.publish]: els.teamPublishInput.checked,
+        [T.order]: Number.isFinite(orderVal) ? orderVal : 0
+      };
+      if (ui.editingTeamId && existing && Object.prototype.hasOwnProperty.call(existing, T.updatedAt)) {
+        payload[T.updatedAt] = new Date().toISOString();
+      }
+
+      const query = ui.editingTeamId
+        ? supabase.from(T.table).update(payload).eq(T.id, toDbId(ui.editingTeamId))
+        : supabase.from(T.table).insert(payload);
+      const { error } = await query;
+      if (error) throw error;
+
+      if (file && existing && existing[T.photoPath] && existing[T.photoPath] !== photoPath) {
+        await supabase.storage.from(T.bucket).remove([existing[T.photoPath]]);
+      }
+
+      await refreshTeam();
+      showToast(ui.editingTeamId ? 'Team member updated.' : 'Team member added.', 'success');
+      closeTeamModal();
+    } catch (err) {
+      if (uploadedPath) { try { await supabase.storage.from(T.bucket).remove([uploadedPath]); } catch (_) { /* ignore */ } }
+      showSupabaseError(err, 'Could not save team member');
+    } finally {
+      ui.saving = false;
+      els.saveTeamBtn.disabled = false;
+    }
+  }
+
+  function requestDeleteTeamMember(memberId) {
+    if (!requireAdmin()) return;
+    const m = state.team.find((x) => sameId(x[T.id], memberId));
+    if (!m) return;
+    openConfirm({
+      title: 'Delete team member',
+      message: `Delete "${m[T.name] || 'this team member'}"? This will remove their profile and photo.`,
+      confirmLabel: 'Delete member',
+      onConfirm: async () => {
+        if (!requireAdmin() || ui.saving) return;
+        ui.saving = true;
+        try {
+          const { error } = await supabase.from(T.table).delete().eq(T.id, toDbId(memberId));
+          if (error) throw error;
+          if (m[T.photoPath]) { await supabase.storage.from(T.bucket).remove([m[T.photoPath]]); }
+          await refreshTeam();
+          showToast('Team member deleted.', 'success');
+        } catch (err) {
+          showSupabaseError(err, 'Could not delete team member');
+        } finally {
+          ui.saving = false;
+        }
+      }
+    });
+  }
+
+  function handleTeamGridClick(e) {
+    const btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    const { action, teamId } = btn.dataset;
+    if (action === 'edit-team' && teamId) openTeamModal(teamId);
+    if (action === 'delete-team' && teamId) requestDeleteTeamMember(teamId);
+  }
+
+  // ---------- Today's News ----------
+  function getVisibleNews() {
+    const admin = isAdmin();
+    let items = [...state.news];
+    if (!admin) items = items.filter((n) => getNewsPublish(n));
+    items.sort((a, b) => String(b[N.date] || '').localeCompare(String(a[N.date] || '')));
+    return items;
+  }
+
+  function renderNews() {
+    const admin = isAdmin();
+    els.newsLoadingState.hidden = !supabase || !ui.loadingNews;
+    els.newsList.hidden = !supabase || ui.loadingNews;
+    if (!supabase || ui.loadingNews) { els.newsEmptyState.classList.remove('show'); return; }
+
+    const items = getVisibleNews();
+    els.newsCountPill.textContent = items.length === 1 ? '1 item' : `${items.length} items`;
+
+    if (items.length === 0) {
+      els.newsList.innerHTML = '';
+      els.newsEmptyState.classList.add('show');
+      const t = els.newsEmptyState.querySelector('.empty-title');
+      const p = els.newsEmptyState.querySelector('.empty-text');
+      if (admin) { t.textContent = 'No news items yet'; p.textContent = 'Add a PDF update for today (or any date).'; }
+      else { t.textContent = 'No news published yet'; p.textContent = 'Published PDF updates will appear here for everyone to read and download.'; }
+      return;
+    }
+
+    els.newsEmptyState.classList.remove('show');
+    const today = todayISODate();
+    els.newsList.innerHTML = items.map((n) => {
+      const id = String(n[N.id]);
+      const title = String(n[N.title] || 'Untitled update');
+      const date = String(n[N.date] || '');
+      const isPublished = getNewsPublish(n);
+      const isToday = date === today;
+      const busy = ui.newsActionId === id;
+      const badge = !isPublished && admin
+        ? '<span class="note-badge-draft">Draft</span>'
+        : (isToday ? '<span class="note-badge-draft" style="background:#eaf7f1;color:#1f7a55;">Today</span>' : '');
+      const adminActions = admin ? `
+        <button class="btn-ghost btn-sm" data-action="toggle-news-publish" data-news-id="${escapeHTML(id)}">${isPublished ? 'Unpublish' : 'Publish'}</button>
+        <button class="btn-ghost btn-sm" data-action="edit-news" data-news-id="${escapeHTML(id)}">Edit/Replace</button>
+        <button class="btn-ghost btn-sm danger" data-action="delete-news" data-news-id="${escapeHTML(id)}">Delete</button>
+      ` : '';
+
+      return `
+        <article class="news-card">
+          <div class="news-main">
+            <div class="news-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            </div>
+            <div class="news-body">
+              <div class="news-topline">
+                <span class="news-date-pill">${escapeHTML(formatNewsDate(date))}</span>
+                ${badge}
+              </div>
+              <h3 class="news-title">${escapeHTML(title)}</h3>
+              <p class="news-meta">${escapeHTML(n[N.fileName] || 'PDF document')} ${isPublished ? '· Available to public' : (admin ? '· Hidden from public' : '')}</p>
+            </div>
+          </div>
+          <div class="news-actions">
+            <button class="btn-secondary btn-sm" data-action="view-news" data-news-id="${escapeHTML(id)}" ${busy ? 'disabled' : ''}>${busy ? 'Opening...' : 'View / Download'}</button>
+            ${adminActions}
+          </div>
+        </article>`;
+    }).join('');
+  }
+
+  function openNewsModal(newsId = null) {
+    if (!requireAdmin()) return;
+    ui.editingNewsId = newsId;
+    els.newsFormError.textContent = '';
+    els.newsPdfInput.value = '';
+
+    if (newsId) {
+      const n = state.news.find((x) => sameId(x[N.id], newsId));
+      if (!n) { showToast('News item not found.', 'error'); return; }
+      els.newsModalEyebrow.textContent = "Today's News";
+      els.newsModalTitle.textContent = 'Edit news PDF';
+      els.newsTitleInput.value = String(n[N.title] || '');
+      els.newsDateInput.value = String(n[N.date] || todayISODate());
+      els.newsPublishInput.checked = getNewsPublish(n);
+      els.newsPdfHint.textContent = 'Leave empty to keep the current PDF. Choose a new PDF to replace it (max 10 MB).';
+      els.newsModalMeta.textContent = `Current file: ${n[N.fileName] || 'PDF'}`;
+      els.saveNewsBtn.querySelector('span').textContent = 'Update news';
+    } else {
+      els.newsModalEyebrow.textContent = "Today's News";
+      els.newsModalTitle.textContent = 'Add news PDF';
+      els.newsTitleInput.value = '';
+      els.newsDateInput.value = todayISODate();
+      els.newsPublishInput.checked = true;
+      els.newsPdfHint.textContent = 'PDF only (max 10 MB). One PDF per date.';
+      els.newsModalMeta.textContent = 'Use a clear title and the correct date.';
+      els.saveNewsBtn.querySelector('span').textContent = 'Save news';
+    }
+
+    openModal(els.newsModal);
+    requestAnimationFrame(() => els.newsTitleInput.focus());
+  }
+
+  function closeNewsModal() {
+    closeModal(els.newsModal);
+    ui.editingNewsId = null;
+    els.newsFormError.textContent = '';
+    els.newsPdfInput.value = '';
+  }
+
+  async function saveNews() {
+    if (!requireAdmin() || ui.saving) return;
+    const title = els.newsTitleInput.value.trim();
+    const newsDate = els.newsDateInput.value;
+    const file = els.newsPdfInput.files && els.newsPdfInput.files[0];
+    const isPublished = els.newsPublishInput.checked;
+    const existing = ui.editingNewsId ? state.news.find((x) => sameId(x[N.id], ui.editingNewsId)) : null;
+
+    if (!title) { els.newsFormError.textContent = 'Please enter a title.'; els.newsTitleInput.focus(); return; }
+    if (!newsDate) { els.newsFormError.textContent = 'Please select a date.'; els.newsDateInput.focus(); return; }
+    if (!existing && !file) { els.newsFormError.textContent = 'Please choose a PDF file to upload.'; return; }
+    if (file) {
+      const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+      if (!isPdf) { els.newsFormError.textContent = 'Only PDF files are allowed.'; return; }
+      if (file.size > 10 * 1024 * 1024) { els.newsFormError.textContent = 'PDF is too large (max 10 MB).'; return; }
+    }
+
+    const conflict = state.news.find((x) => String(x[N.date]) === String(newsDate) && (!existing || !sameId(x[N.id], existing[N.id])));
+
+    ui.saving = true;
+    els.saveNewsBtn.disabled = true;
+    let uploadedPath = null;
+    try {
+      if (file) {
+        uploadedPath = makeStoragePath(newsDate, file.name, 'pdf');
+        const { error: upErr } = await supabase.storage.from(N.bucket).upload(uploadedPath, file, {
+          upsert: false, contentType: 'application/pdf', cacheControl: '3600'
+        });
+        if (upErr) throw upErr;
+      }
+
+      if (conflict) {
+        // Replace the existing record for that date (one PDF per date rule)
+        const oldPath = conflict[N.pdfPath];
+        const payload = {
+          [N.title]: title,
+          [N.date]: newsDate,
+          [N.publish]: isPublished,
+          [N.pdfPath]: uploadedPath || oldPath,
+          [N.fileName]: file ? file.name : (conflict[N.fileName] || null)
+        };
+        if (Object.prototype.hasOwnProperty.call(conflict, N.updatedAt)) payload[N.updatedAt] = new Date().toISOString();
+        const { error } = await supabase.from(N.table).update(payload).eq(N.id, toDbId(conflict[N.id]));
+        if (error) throw error;
+
+        // If editing a different record, remove it (its date moved into conflict slot)
+        if (existing && !sameId(existing[N.id], conflict[N.id])) {
+          await supabase.from(N.table).delete().eq(N.id, toDbId(existing[N.id]));
+          if (existing[N.pdfPath] && existing[N.pdfPath] !== oldPath && existing[N.pdfPath] !== uploadedPath) {
+            await supabase.storage.from(N.bucket).remove([existing[N.pdfPath]]);
+          }
+        }
+        if (uploadedPath && oldPath && oldPath !== uploadedPath) {
+          await supabase.storage.from(N.bucket).remove([oldPath]);
+        }
+        await refreshNews();
+        showToast('News PDF saved (replaced existing PDF for this date).', 'success');
+        closeNewsModal();
+        return;
+      }
+
+      const payload = {
+        [N.title]: title,
+        [N.date]: newsDate,
+        [N.publish]: isPublished
+      };
+      if (uploadedPath) { payload[N.pdfPath] = uploadedPath; payload[N.fileName] = file.name; }
+      else if (existing) { payload[N.pdfPath] = existing[N.pdfPath]; payload[N.fileName] = existing[N.fileName] || null; }
+      if (existing && Object.prototype.hasOwnProperty.call(existing, N.updatedAt)) payload[N.updatedAt] = new Date().toISOString();
+
+      const query = existing
+        ? supabase.from(N.table).update(payload).eq(N.id, toDbId(existing[N.id]))
+        : supabase.from(N.table).insert(payload);
+      const { error } = await query;
+      if (error) throw error;
+
+      if (uploadedPath && existing && existing[N.pdfPath] && existing[N.pdfPath] !== uploadedPath) {
+        await supabase.storage.from(N.bucket).remove([existing[N.pdfPath]]);
+      }
+
+      await refreshNews();
+      showToast(existing ? 'News updated.' : 'News PDF saved.', 'success');
+      closeNewsModal();
+    } catch (err) {
+      if (uploadedPath) { try { await supabase.storage.from(N.bucket).remove([uploadedPath]); } catch (_) { /* ignore */ } }
+      showSupabaseError(err, 'Could not save news PDF');
+    } finally {
+      ui.saving = false;
+      els.saveNewsBtn.disabled = false;
+    }
+  }
+
+  async function viewNewsPdf(newsId) {
+    const n = state.news.find((x) => sameId(x[N.id], newsId));
+    if (!n) { showToast('News item not found.', 'error'); return; }
+    if (!n[N.pdfPath]) { showToast('No PDF file is attached to this item.', 'error'); return; }
+    ui.newsActionId = String(newsId);
+    renderNews();
+    try {
+      // REQUIRED: createSignedUrl() for private news-pdfs bucket. Never getPublicUrl().
+      const url = await createNewsSignedUrl(n[N.pdfPath]);
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      showSupabaseError(err, 'Could not open PDF');
+    } finally {
+      ui.newsActionId = null;
+      renderNews();
+    }
+  }
+
+  async function toggleNewsPublish(newsId) {
+    if (!requireAdmin() || ui.saving) return;
+    const n = state.news.find((x) => sameId(x[N.id], newsId));
+    if (!n) return;
+    ui.saving = true;
+    try {
+      const next = !getNewsPublish(n);
+      const payload = { [N.publish]: next };
+      if (Object.prototype.hasOwnProperty.call(n, N.updatedAt)) payload[N.updatedAt] = new Date().toISOString();
+      const { error } = await supabase.from(N.table).update(payload).eq(N.id, toDbId(newsId));
+      if (error) throw error;
+      await refreshNews();
+      showToast(next ? 'News published.' : 'News unpublished.', 'success');
+    } catch (err) {
+      showSupabaseError(err, 'Could not update publish status');
+    } finally {
+      ui.saving = false;
+    }
+  }
+
+  function requestDeleteNews(newsId) {
+    if (!requireAdmin()) return;
+    const n = state.news.find((x) => sameId(x[N.id], newsId));
+    if (!n) return;
+    openConfirm({
+      title: 'Delete news PDF',
+      message: `Delete "${n[N.title] || 'this news item'}" (${n[N.date] || 'no date'})? The PDF file will also be removed.`,
+      confirmLabel: 'Delete news',
+      onConfirm: async () => {
+        if (!requireAdmin() || ui.saving) return;
+        ui.saving = true;
+        try {
+          const { error } = await supabase.from(N.table).delete().eq(N.id, toDbId(newsId));
+          if (error) throw error;
+          if (n[N.pdfPath]) { await supabase.storage.from(N.bucket).remove([n[N.pdfPath]]); }
+          await refreshNews();
+          showToast('News deleted.', 'success');
+        } catch (err) {
+          showSupabaseError(err, 'Could not delete news');
+        } finally {
+          ui.saving = false;
+        }
+      }
+    });
+  }
+
+  function handleNewsListClick(e) {
+    const btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    const { action, newsId } = btn.dataset;
+    if (!newsId) return;
+    if (action === 'view-news') viewNewsPdf(newsId);
+    if (action === 'edit-news') openNewsModal(newsId);
+    if (action === 'delete-news') requestDeleteNews(newsId);
+    if (action === 'toggle-news-publish') toggleNewsPublish(newsId);
+  }
+
   // ---------- Search ----------
   const handleSearch = debounce((value) => {
     state.searchQuery = value;
@@ -1038,7 +1739,7 @@ import { SUPABASE_CONFIG, isSupabaseConfigured } from './supabase-config.js';
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
     if (error) {
-      showSupabaseError(err, 'Could not sign out');
+      showSupabaseError(error, 'Could not sign out');
       return;
     }
     showToast('Signed out.', 'info');
@@ -1055,6 +1756,10 @@ import { SUPABASE_CONFIG, isSupabaseConfigured } from './supabase-config.js';
       closeSubjectModal();
     } else if (els.noteModal.classList.contains('show')) {
       closeNoteModal();
+    } else if (els.teamModal.classList.contains('show')) {
+      closeTeamModal();
+    } else if (els.newsModal.classList.contains('show')) {
+      closeNewsModal();
     } else if (els.loginModal.classList.contains('show')) {
       closeLoginModal();
     } else if (els.sidebar.classList.contains('open')) {
@@ -1097,6 +1802,22 @@ import { SUPABASE_CONFIG, isSupabaseConfigured } from './supabase-config.js';
     // Notes grid (delegation)
     els.notesGrid.addEventListener('click', handleNoteGridClick);
     els.notesGrid.addEventListener('keydown', handleNoteGridKeydown);
+
+    // Team
+    els.addTeamBtn.addEventListener('click', () => openTeamModal());
+    els.teamGrid.addEventListener('click', handleTeamGridClick);
+    els.closeTeamModalBtn.addEventListener('click', closeTeamModal);
+    els.cancelTeamBtn.addEventListener('click', closeTeamModal);
+    els.teamModalBackdrop.addEventListener('click', closeTeamModal);
+    els.saveTeamBtn.addEventListener('click', saveTeamMember);
+
+    // News
+    els.addNewsBtn.addEventListener('click', () => openNewsModal());
+    els.newsList.addEventListener('click', handleNewsListClick);
+    els.closeNewsModalBtn.addEventListener('click', closeNewsModal);
+    els.cancelNewsBtn.addEventListener('click', closeNewsModal);
+    els.newsModalBackdrop.addEventListener('click', closeNewsModal);
+    els.saveNewsBtn.addEventListener('click', saveNews);
 
     // Search
     els.searchInput.addEventListener('input', (e) => handleSearch(e.target.value));
@@ -1151,9 +1872,22 @@ import { SUPABASE_CONFIG, isSupabaseConfigured } from './supabase-config.js';
   async function init() {
     bindEvents();
 
-    if (!supabase) {
+    if (!isSupabaseConfigured()) {
       ui.loadingData = false;
       render();
+      return;
+    }
+
+    ui.loadingData = true;
+    render();
+
+    try {
+      supabase = await createSupabaseClient();
+    } catch (err) {
+      ui.loadingData = false;
+      render();
+      showSupabaseError(err, 'Could not load the Supabase client');
+      console.error('Supabase client import failed:', err);
       return;
     }
 
@@ -1165,7 +1899,7 @@ import { SUPABASE_CONFIG, isSupabaseConfigured } from './supabase-config.js';
 
       render();
       if (wasAdmin !== isAdmin() || event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
-        refreshAll({ showLoading: true });
+        refreshAllContent({ showLoading: true });
       }
     });
 
@@ -1177,7 +1911,7 @@ import { SUPABASE_CONFIG, isSupabaseConfigured } from './supabase-config.js';
       console.warn('Auth session check failed:', err);
     }
 
-    await refreshAll({ showLoading: true });
+    await refreshAllContent({ showLoading: true });
   }
 
   if (document.readyState === 'loading') {
